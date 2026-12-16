@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'bhaktapalkalsarpe365@gmail.com'
+      );
+    }
+
+    function isValidTierAndAmount(data) {
+      return (
+        data.tier == 'standard' &&
+        data.amountCents == 200 &&
+        data.link == ''
+      ) || (
+        data.tier == 'vip' &&
+        data.amountCents == 900 &&
+        (data.link == '' || data.link.matches('^https?://[^\\s]+$'))
+      );
+    }
+
+    function isValidPixelSponsorship(data, pixelId) {
+      return data.keys().hasAll([
+        'pixelIndex',
+        'sponsorName',
+        'message',
+        'link',
+        'tier',
+        'amountCents',
+        'ownerUid',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'pixelIndex',
+        'sponsorName',
+        'message',
+        'link',
+        'tier',
+        'amountCents',
+        'ownerUid',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.pixelIndex is int &&
+      data.pixelIndex >= 0 &&
+      data.pixelIndex < 700 &&
+      (
+        pixelId == ('p_' + string(data.pixelIndex)) ||
+        pixelId == ('s_' + string(data.pixelIndex))
+      ) &&
+      data.sponsorName is string &&
+      data.sponsorName.size() >= 1 &&
+      data.sponsorName.size() <= 40 &&
+      data.message is string &&
+      data.message.size() >= 1 &&
+      data.message.size() <= 80 &&
+      data.link is string &&
+      data.link.size() <= 200 &&
+      data.tier is string &&
+      data.amountCents is int &&
+      isValidTierAndAmount(data) &&
+      data.ownerUid is string &&
+      isValidId(data.ownerUid) &&
+      data.isPublic is bool &&
+      data.isPublic == true &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /pixels/{pixelId} {
+      allow get: if isValidId(pixelId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isEmailVerified() &&
+        isValidId(pixelId) &&
+        isValidPixelSponsorship(incoming(), pixelId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified() &&
+        isValidId(pixelId) &&
+        isValidPixelSponsorship(incoming(), pixelId) &&
+        incoming().pixelIndex == existing().pixelIndex &&
+        incoming().tier == existing().tier &&
+        incoming().amountCents == existing().amountCents &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().isPublic == existing().isPublic &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['sponsorName', 'message', 'link', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(pixelId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isEmailVerified() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

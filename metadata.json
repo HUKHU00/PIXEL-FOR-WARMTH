@@ -1,0 +1,6 @@
+{
+  "name": "Pixel for Warmth",
+  "description": "Sponsor a pixel on our Holiday Sweater. 50% of all proceeds buy winter blankets for those in need.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

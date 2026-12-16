@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "PixelSponsorship": {
+      "title": "PixelSponsorship",
+      "description": "A sponsored pixel on the 20x20 Holiday Sweater charity grid.",
+      "type": "object",
+      "properties": {
+        "pixelIndex": {
+          "type": "integer",
+          "description": "Zero-based index (0-399) on the 20x20 sweater grid."
+        },
+        "sponsorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public name or @handle of the pixel sponsor."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Holiday wish message shown on hover or click."
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "Optional website or social URL for VIP Gold pixels."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["standard", "vip"],
+          "description": "Sponsorship tier: standard ($2) or vip ($9)."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Contribution amount in US cents (200 for standard, 900 for vip)."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the sponsor who claimed this pixel."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so the pixel wish appears on the public sweater board."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the pixel was claimed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "pixelIndex",
+        "sponsorName",
+        "message",
+        "link",
+        "tier",
+        "amountCents",
+        "ownerUid",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/pixels/{pixelId}": {
+      "schema": {
+        "$ref": "#/entities/PixelSponsorship"
+      },
+      "description": "Publicly visible sponsored sweater pixels keyed by p_{pixelIndex} (Classic) or s_{pixelIndex} (Holiday Santa Claus Sweater)."
+    }
+  }
+}
